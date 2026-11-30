@@ -1,0 +1,509 @@
+{
+  "uid": "ping-http",
+  "title": "Ping - HTTP và hệ thống",
+  "tags": ["ping", "http", "slo"],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Instance up (job ping-api)",
+      "type": "stat",
+      "description": "Nguồn: up của Prometheus. Mỗi process Node (api-1, api-2, realtime-1, worker) một ô; cảnh báo PingInstanceDown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"ping-api\"}",
+          "legendFormat": "{{service}} {{instance}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Dependency up (postgres, redis, kafka, ...)",
+      "type": "stat",
+      "description": "min trên mọi process: một process thấy dependency chết là ô đỏ. Tên có thể gồm postgres_replica, kafka, attachment_storage tùy process đăng ký.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min by (name) (dependency_up)",
+          "legendFormat": "{{name}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Request/giây theo route (api)",
+      "type": "timeseries",
+      "description": "route là mẫu đường dẫn (không phải URL thật). Chỉ api-1/api-2 phát metric này.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (route) (rate(http_request_duration_seconds_count[5m]))",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Tỉ lệ 5xx",
+      "type": "timeseries",
+      "description": "Recording rule trong ops/alerts.yml. Đường đỏ = 2% (PingHighErrorRate). prom-client chỉ tạo series 5xx khi có 5xx đầu tiên, nên rule trả rỗng lúc chưa từng có lỗi: panel dùng or vector(0) để hiện 0%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ping:http_error_ratio:rate5m or vector(0)",
+          "legendFormat": "5xx 5m"
+        },
+        {
+          "refId": "B",
+          "expr": "ping:http_error_ratio:rate1h or vector(0)",
+          "legendFormat": "5xx 1h"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.02
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Độ trễ HTTP p50/p95/p99",
+      "type": "timeseries",
+      "description": "Histogram dùng bucket mặc định của prom-client, nên p95 là nội suy trong bucket và mất độ chính xác ở đuôi. SLO: 95% dưới 500 ms.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Burn rate SLO (1 = đốt đúng mức ngân sách)",
+      "type": "timeseries",
+      "description": "Chia recording rule cho ngân sách (0,5% lỗi, 5% chậm). 14,4 = ngưỡng gọi người (1h), 6 = ngưỡng ticket (6h). SLO 99,5% không-5xx và 95% dưới 500 ms trong 30 ngày.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ping:http_error_ratio:rate1h / 0.005 or vector(0)",
+          "legendFormat": "lỗi 5xx, 1h"
+        },
+        {
+          "refId": "B",
+          "expr": "ping:http_error_ratio:rate6h / 0.005 or vector(0)",
+          "legendFormat": "lỗi 5xx, 6h"
+        },
+        {
+          "refId": "C",
+          "expr": "ping:http_slow_ratio:rate1h / 0.05",
+          "legendFormat": "chậm >500ms, 1h"
+        },
+        {
+          "refId": "D",
+          "expr": "ping:http_slow_ratio:rate6h / 0.05",
+          "legendFormat": "chậm >500ms, 6h"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Outbox dead",
+      "type": "stat",
+      "description": "Số event outbox bị bỏ cuộc (cần người xử lý). Do worker (outbox relay) đặt.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(outbox_dead)",
+          "legendFormat": "dead",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Outbox pending và lag",
+      "type": "timeseries",
+      "description": "outbox_pending, outbox_lag_seconds: chỉ worker phát.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 20,
+        "w": 9,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(outbox_pending)",
+          "legendFormat": "pending"
+        },
+        {
+          "refId": "B",
+          "expr": "max(outbox_lag_seconds)",
+          "legendFormat": "lag (s)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Socket: đang mở và rớt/phút",
+      "type": "timeseries",
+      "description": "ws_* chỉ có ở realtime-1 (gateway). Cảnh báo PingSocketDropSpike: hơn nửa số socket rớt trong 5 phút.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ping-prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 20,
+        "w": 9,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(ws_connections)",
+          "legendFormat": "đang mở"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(ws_disconnects_total[5m])) * 60",
+          "legendFormat": "rớt/phút"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

@@ -84,6 +84,7 @@ echo '==> Initialize /opt/ping'
 install -d -m 750 -o deploy -g deploy "$APP_DIR" "$APP_DIR/backups"
 install -d -m 750 -o deploy -g deploy "$APP_DIR/tls"
 install -d -m 750 -o deploy -g deploy "$APP_DIR/deploy"
+install -d -m 700 -o deploy -g deploy "$APP_DIR/secrets"
 if [ ! -e "$APP_DIR/.deploy.lock" ]; then
   install -m 660 -o deploy -g deploy /dev/null "$APP_DIR/.deploy.lock"
 fi

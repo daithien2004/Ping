@@ -1,0 +1,23 @@
+# Prometheus production (ADR-0031, ADR-0104). Chỉ scrape trong mạng compose; mọi cổng 4001 KHÔNG publish ra ngoài.
+# Local dùng prometheus.yml (host.docker.internal) và giữ nguyên.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+rule_files:
+  - /etc/prometheus/alerts.yml
+scrape_configs:
+  # Tất cả process Node của Ping chung job `ping-api` vì ops/alerts.yml lọc theo job này.
+  # Nhãn `service` phân biệt vai trò: http_request_duration_seconds chỉ có ở api; ws_* chỉ ở realtime;
+  # outbox_*/consumer_lag/attachment_jobs_total chỉ ở worker (xem ops/monitoring/README.md).
+  - job_name: ping-api
+    static_configs:
+      - targets: ['api-1:4001', 'api-2:4001']
+        labels: { service: api }
+      - targets: ['realtime-1:4001']
+        labels: { service: realtime }
+      - targets: ['worker:4001']
+        labels: { service: worker }

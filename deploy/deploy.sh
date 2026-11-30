@@ -32,6 +32,14 @@ roll_up() {
   compose up -d "${wait[@]}" nginx
 }
 
+# ADR-0104: monitoring tách khỏi roll_up để Prometheus/Grafana lỗi không kích hoạt rollback ứng dụng. Cấu hình đổi trong
+# file bind-mount nên --force-recreate (dữ liệu Prometheus nằm trong volume, không mất). Thiếu secrets/slack-webhook: vẫn chạy, chỉ cảnh báo.
+monitoring_up() {
+  install -d -m 700 secrets
+  [ -s secrets/slack-webhook ] || echo 'WARNING: /opt/ping/secrets/slack-webhook missing; Alertmanager cannot deliver to Slack (docs/runbook/monitoring.md)' >&2
+  compose up -d --no-deps --force-recreate --wait --wait-timeout 120 prometheus alertmanager grafana
+}
+
 previous="$(sed -n 's/^IMAGE_TAG=//p' images.env | tail -n 1)"
 set_tag() {
   local value="$1"
@@ -73,5 +81,6 @@ compose pull migrate api-1 web || rollback $?
 compose run --rm --no-deps nginx nginx -t || rollback $?
 roll_up || rollback $?
 compose exec -T nginx nginx -t || rollback $?
+monitoring_up || echo 'WARNING: monitoring stack failed to start; application deploy is unaffected' >&2
 docker image prune -f >/dev/null
 echo "deployed $tag"

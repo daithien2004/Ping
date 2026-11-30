@@ -30,6 +30,10 @@ JWT_ACCESS_SECRET=<bootstrap-tu-sinh>
 
 Có thể bổ sung `SENTRY_DSN`, `ATTACHMENT_USER_QUOTA_BYTES` và `ATTACHMENT_SERVER_QUOTA_BYTES`. `images.env` giữ tag image hiện tại, do deploy script cập nhật.
 
+## Giám sát (ADR-0104)
+
+Deploy cũng gửi `ops/alerts.yml`, `ops/monitoring/*.prod.yml` và dashboard Grafana, rồi chạy `monitoring_up` (Prometheus, Alertmanager, Grafana) **sau** khi ứng dụng lên; lỗi ở bước này chỉ in WARNING, không rollback. Forced command `ping-ci` trên VPS phải là bản `deploy/omni-ci` mới (bản cũ từ chối đường dẫn mới), và cần file webhook Slack `/opt/ping/secrets/slack-webhook`: xem [monitoring.md](monitoring.md).
+
 ## Chuẩn bị VPS lần đầu
 
 1. Mở cổng 22, 80, 443 trong firewall của nhà cung cấp. Hiện HTTPS dùng trực tiếp IP `20.193.75.48`, chưa cần DNS; bootstrap hỗ trợ Ubuntu/Debian.

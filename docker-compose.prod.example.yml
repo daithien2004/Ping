@@ -159,7 +159,9 @@ services:
       REPLICA_DATABASE_URL: postgresql://ping:${POSTGRES_PASSWORD}@postgres-replica:5432/ping
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       REALTIME_ROLE: api # ADR-0098: API không giữ socket; service realtime giữ kết nối
-      # METRICS_PORT cố ý không đặt: đặt thì chỉ mở trong mạng nội bộ của compose, KHÔNG publish ra ngoài.
+      # ADR-0104: /metrics mở trên cổng nội bộ 4001 để Prometheus (cùng mạng compose) scrape. KHÔNG publish ra ngoài,
+      # Nginx không proxy tới đây; cổng công khai 4000 trả 404 cho /metrics.
+      METRICS_PORT: 4001
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -201,7 +203,7 @@ services:
       <<: *api-environment
       # Healthcheck thật (compose --wait coi service không có healthcheck là lỗi): worker mở
       # cổng metrics nội bộ (ADR-0031), không publish ra ngoài; cổng 4000 của image không dùng.
-      METRICS_PORT: 4001
+      # (METRICS_PORT: 4001 đã đến từ &api-environment.)
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -221,6 +223,72 @@ services:
       start_period: 20s
       retries: 3
     stop_grace_period: 40s
+    restart: unless-stopped
+
+  # ADR-0104: giám sát production. Cả ba service chỉ nghe trên 127.0.0.1 của VPS (không dùng BIND_ADDRESS, vốn là 0.0.0.0),
+  # xem qua SSH tunnel (docs/runbook/monitoring.md). Không đi qua Nginx. Giới hạn bộ nhớ vì VPS chung với 13 container.
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    ports: ['127.0.0.1:19090:9090']
+    volumes:
+      - ./ops/monitoring/prometheus.prod.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheusdata:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    mem_limit: 512m
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9090/-/healthy || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    ports: ['127.0.0.1:19093:9093']
+    volumes:
+      - ./ops/monitoring/alertmanager.prod.yml:/etc/alertmanager/alertmanager.yml:ro
+      # Thư mục (không phải file): thiếu file thì Docker không tự tạo THƯ MỤC thay cho file webhook.
+      - ./secrets:/etc/alertmanager/secrets:ro
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://localhost:19093
+    mem_limit: 128m
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:9093/-/healthy || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Anonymous Viewer + tắt form đăng nhập an toàn CHỈ vì cổng bind 127.0.0.1 (chỉ người có SSH tới VPS mới vào được).
+  # Đừng đổi sang bind công khai hay đưa qua Nginx nếu chưa bật xác thực.
+  grafana:
+    image: grafana/grafana:13.2.4
+    ports: ['127.0.0.1:13030:3000']
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+    volumes:
+      - ./ops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    mem_limit: 256m
+    depends_on: [prometheus]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1']
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
     restart: unless-stopped
 
   web:
@@ -252,3 +320,5 @@ volumes:
   kafkadata:
   miniodata:
   replicadata:
+  prometheusdata:
+  grafanadata:

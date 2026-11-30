@@ -1,0 +1,45 @@
+# Chồng lên docker-compose.prod.example.yml để thử stack giám sát production cục bộ KHÔNG cần dựng cả ứng dụng:
+# bốn forwarder mang alias api-1, api-2, realtime-1, worker (đúng tên trong prometheus.prod.yml) chuyển :4001
+# tới fixture chạy trên host (apps/api/scripts/drill-http-metrics.ts, cổng 14001-14004). Chỉ dùng để kiểm thử.
+# docker compose -p pingmon-drill -f docker-compose.prod.example.yml -f ops/monitoring/compose.prod-drill.yml up -d prometheus alertmanager grafana api-1 api-2 realtime-1 worker
+services:
+  api-1:
+    image: alpine/socat:1.8.0.1
+    build: !reset null
+    command: ['TCP-LISTEN:4001,fork,reuseaddr', 'TCP:host.docker.internal:14001']
+    environment: !reset {}
+    depends_on: !reset {}
+    healthcheck: { disable: true }
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks: !override { default: { aliases: [api-1] } }
+    mem_limit: 32m
+  api-2:
+    image: alpine/socat:1.8.0.1
+    build: !reset null
+    command: ['TCP-LISTEN:4001,fork,reuseaddr', 'TCP:host.docker.internal:14002']
+    environment: !reset {}
+    depends_on: !reset {}
+    healthcheck: { disable: true }
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks: !override { default: { aliases: [api-2] } }
+    mem_limit: 32m
+  realtime-1:
+    image: alpine/socat:1.8.0.1
+    build: !reset null
+    command: ['TCP-LISTEN:4001,fork,reuseaddr', 'TCP:host.docker.internal:14003']
+    environment: !reset {}
+    depends_on: !reset {}
+    healthcheck: { disable: true }
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks: !override { default: { aliases: [realtime-1] } }
+    mem_limit: 32m
+  worker:
+    image: alpine/socat:1.8.0.1
+    build: !reset null
+    command: ['TCP-LISTEN:4001,fork,reuseaddr', 'TCP:host.docker.internal:14004']
+    environment: !reset {}
+    depends_on: !reset {}
+    healthcheck: { disable: true }
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks: !override { default: { aliases: [worker] } }
+    mem_limit: 32m

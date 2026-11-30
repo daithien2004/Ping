@@ -22,7 +22,8 @@ case "${args[0]:-}" in
     while IFS= read -r path; do
       case "$path" in
         docker-compose.prod.example.yml|docker-compose.prod.tls.yml|\
-        ops/|ops/nginx/|ops/postgres/|ops/nginx/nginx.conf|ops/nginx/routes.conf|ops/nginx/http.conf.template|ops/nginx/tls.conf.template|ops/postgres/pg_hba.conf|ops/postgres/replica-entrypoint.sh|\
+        ops/|ops/nginx/|ops/postgres/|ops/monitoring/|ops/monitoring/grafana/|ops/monitoring/grafana/provisioning/|ops/monitoring/grafana/provisioning/dashboards/|ops/monitoring/grafana/provisioning/datasources/|ops/monitoring/grafana/dashboards/|ops/nginx/nginx.conf|ops/nginx/routes.conf|ops/nginx/http.conf.template|ops/nginx/tls.conf.template|ops/postgres/pg_hba.conf|ops/postgres/replica-entrypoint.sh|\
+        ops/alerts.yml|ops/monitoring/prometheus.prod.yml|ops/monitoring/alertmanager.prod.yml|ops/monitoring/grafana/provisioning/dashboards/ping.yml|ops/monitoring/grafana/provisioning/datasources/prometheus.yml|ops/monitoring/grafana/dashboards/ping-ai.json|ops/monitoring/grafana/dashboards/ping-http.json|\
         deploy/|deploy/omni-ci|deploy/deploy.sh|deploy/backup.sh|deploy/certbot-pre.sh|deploy/certbot-post.sh|deploy/certbot-sync.sh) ;;
         *) echo "rejected config path: $path" >&2; exit 2 ;;
       esac
@@ -30,6 +31,7 @@ case "${args[0]:-}" in
     tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$temp_dir"
     for path in docker-compose.prod.example.yml docker-compose.prod.tls.yml \
       ops/nginx/nginx.conf ops/nginx/routes.conf ops/nginx/http.conf.template ops/nginx/tls.conf.template ops/postgres/pg_hba.conf ops/postgres/replica-entrypoint.sh \
+      ops/alerts.yml ops/monitoring/prometheus.prod.yml ops/monitoring/alertmanager.prod.yml ops/monitoring/grafana/provisioning/dashboards/ping.yml ops/monitoring/grafana/provisioning/datasources/prometheus.yml ops/monitoring/grafana/dashboards/ping-ai.json ops/monitoring/grafana/dashboards/ping-http.json \
       deploy/omni-ci deploy/deploy.sh deploy/backup.sh deploy/certbot-pre.sh deploy/certbot-post.sh deploy/certbot-sync.sh; do
       [ -f "$temp_dir/$path" ] && [ ! -L "$temp_dir/$path" ] || continue
       mkdir -p "$APP_DIR/$(dirname "$path")"

@@ -1,0 +1,39 @@
+# Alertmanager production: gửi cảnh báo về Slack. URL webhook KHÔNG nằm trong repo: Alertmanager đọc từ file
+# /etc/alertmanager/secrets/slack-webhook (mount từ /opt/ping/secrets/slack-webhook trên VPS, quyền 0600).
+# Local giữ alertmanager.yml (webhook thử), không đổi.
+global:
+  resolve_timeout: 5m
+route:
+  receiver: slack-default
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="page"']
+      receiver: slack-page
+      repeat_interval: 1h
+    - matchers: ['severity="ticket"']
+      receiver: slack-ticket
+      repeat_interval: 12h
+receivers:
+  - name: slack-page
+    slack_configs:
+      - &slack
+        api_url_file: /etc/alertmanager/secrets/slack-webhook
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        title: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} (mức: {{ .CommonLabels.severity }})'
+        text: &slack-text |-
+          {{ range .Alerts }}*{{ .Labels.alertname }}* ({{ .Labels.severity }}){{ if .Labels.instance }} - instance `{{ .Labels.instance }}`{{ end }}
+          {{ .Annotations.summary }}
+          {{ if .Annotations.runbook }}Runbook: {{ .Annotations.runbook }}{{ end }}
+          {{ end }}
+  - name: slack-ticket
+    slack_configs:
+      - <<: *slack
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+  - name: slack-default
+    slack_configs:
+      - <<: *slack
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'

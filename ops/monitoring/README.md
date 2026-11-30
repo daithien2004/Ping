@@ -81,6 +81,14 @@ không hiển thị % ngân sách khi ngân sách tắt; lỗi thu thập hiển
 Không có dữ liệu request thì panel tương ứng có thể báo No data; histogram không
 được tạo lưu lượng giả trong ứng dụng thật.
 
+## Production
+
+Stack production nằm trong `docker-compose.prod.example.yml` (không dùng `compose.yml` ở trên): `prometheus.prod.yml`, `alertmanager.prod.yml` (Slack, đọc webhook từ file bí mật),
+dashboard `ping-http`. Xem [runbook giám sát](../../docs/runbook/monitoring.md) và [ADR-0104](../../docs/adr/0104-giam-sat-production.md).
+Thử cục bộ không cần dựng ứng dụng: chạy bốn fixture `apps/api/scripts/drill-http-metrics.ts <api|realtime|worker> <cổng 14001-14004>` rồi
+`docker compose -p pingmon-drill -f docker-compose.prod.example.yml -f ops/monitoring/compose.prod-drill.yml up -d prometheus alertmanager grafana api-1 api-2 realtime-1 worker`
+(cần biến giả `GHCR_OWNER`, `IMAGE_TAG`, `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `PUBLIC_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, và file `secrets/slack-webhook` trỏ tới webhook giả).
+
 ## Dừng và rollback
 
 ```powershell

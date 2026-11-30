@@ -1,6 +1,6 @@
 # Runbook: cảnh báo
 
-Quy tắc ở `ops/alerts.yml`. Dựng Prometheus/Alertmanager (hoặc dịch vụ tương đương) là việc của hạ tầng:
+Quy tắc ở `ops/alerts.yml`. Prometheus/Alertmanager/Grafana production cấu hình ở [monitoring.md](monitoring.md) (ADR-0104, chưa deploy lên VPS):
 file này chỉ là định nghĩa. Nguyên tắc chung: lấy `requestId` từ lỗi (giao diện hiển thị "Mã lỗi", Sentry có
 tag `requestId`), tìm toàn bộ log có `requestId` đó; từ log tìm ra module.
 
