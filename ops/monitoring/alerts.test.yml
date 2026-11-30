@@ -152,5 +152,52 @@
             },
           ],
       },
+      {
+        'name': 'Outbox dead and Kafka down fire after their waits',
+        'interval': '1m',
+        'input_series':
+          [
+            { 'series': 'outbox_dead{job="ping-api",instance="w"}', 'values': '2+0x8' },
+            {
+              'series': 'dependency_up{job="ping-api",instance="w",name="kafka"}',
+              'values': '0+0x8',
+            },
+          ],
+        'alert_rule_test':
+          [
+            { 'eval_time': '4m', 'alertname': 'PingOutboxDead', 'exp_alerts': [] },
+            {
+              'eval_time': '7m',
+              'alertname': 'PingOutboxDead',
+              'exp_alerts':
+                [
+                  {
+                    'exp_labels': { 'severity': 'ticket' },
+                    'exp_annotations':
+                      {
+                        'summary': 'Có event outbox đã chết (vượt số lần thử tối đa)',
+                        'runbook': 'docs/runbook/alerts.md#pingoutboxdead',
+                      },
+                  },
+                ],
+            },
+            {
+              'eval_time': '7m',
+              'alertname': 'PingKafkaDown',
+              'exp_alerts':
+                [
+                  {
+                    'exp_labels':
+                      { 'severity': 'ticket', 'job': 'ping-api', 'instance': 'w', 'name': 'kafka' },
+                    'exp_annotations':
+                      {
+                        'summary': 'Không kết nối được Kafka',
+                        'runbook': 'docs/runbook/alerts.md#pingkafkadown',
+                      },
+                  },
+                ],
+            },
+          ],
+      },
     ],
 }

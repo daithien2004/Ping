@@ -34,6 +34,20 @@ tin lỡ qua REST nên không mất dữ liệu; kiểm tra tỷ lệ nối lạ
 Không scrape được `/metrics` của một instance: process chết hoặc cổng `METRICS_PORT` không tới được. Xem
 `/health` của instance đó, log khởi động, và `kubectl describe` (hoặc tương đương).
 
+## PingOutboxDead
+
+`outbox_dead` > 0 trong 5 phút: có event outbox đã vượt số lần thử tối đa nên worker không phát nữa. Xem log `worker` để biết event nào và vì sao
+(thường Kafka hoặc dữ liệu lỗi), sửa nguyên nhân rồi đặt lại trạng thái event theo hướng dẫn outbox.
+
+## PingOutboxLag
+
+Event outbox cũ nhất chờ quá 5 phút (10 phút liên tục). Worker chậm hoặc dừng, hoặc Kafka lỗi: xem `PingInstanceDown` (target `worker`),
+`PingKafkaDown` và log `worker`.
+
+## PingKafkaDown
+
+`dependency_up{name="kafka"}` = 0 trong 5 phút: process báo không nối được Kafka. Xem `docker ps`/log container Kafka và RAM VPS.
+
 ## PingErrorBudgetFastBurn
 
 Ngân sách lỗi 5xx (0,5% trong 30 ngày, [SLO](slo.md)) đang bị đốt nhanh gấp 14,4 lần mức cho phép: ở cả cửa sổ 1 giờ và 5 phút,

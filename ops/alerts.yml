@@ -47,6 +47,31 @@ groups:
           summary: 'Không scrape được metrics của một instance API'
           runbook: docs/runbook/alerts.md#pinginstancedown
 
+      - alert: PingOutboxDead
+        # Event đã vượt số lần thử tối đa: sẽ không tự phát nữa, cần người xử lý.
+        expr: max(outbox_dead{job="ping-api"}) > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Có event outbox đã chết (vượt số lần thử tối đa)'
+          runbook: docs/runbook/alerts.md#pingoutboxdead
+
+      - alert: PingOutboxLag
+        expr: max(outbox_lag_seconds{job="ping-api"}) > 300
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Event outbox cũ nhất chờ phát quá 5 phút'
+          runbook: docs/runbook/alerts.md#pingoutboxlag
+
+      - alert: PingKafkaDown
+        expr: dependency_up{name="kafka"} == 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Không kết nối được Kafka'
+          runbook: docs/runbook/alerts.md#pingkafkadown
+
   - name: ping-ai
     rules:
       - alert: PingAiBudgetWarning

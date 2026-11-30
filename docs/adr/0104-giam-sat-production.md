@@ -13,7 +13,7 @@ nên rule `up{job="ping-api"}` và các rule tỉ lệ lỗi/SLO (ADR-0031, `doc
 
 1. Thêm `prometheus`, `alertmanager`, `grafana` vào `docker-compose.prod.example.yml` với đúng image của bản local
    (`prom/prometheus:v3.15.0`, `prom/alertmanager:v0.28.1`, `grafana/grafana:13.2.4`). Retention Prometheus 7 ngày **và** 1 GB (`--storage.tsdb.retention.size`),
-   volume `prometheusdata`. Giới hạn bộ nhớ (`mem_limit`): Prometheus 512 MB, Grafana 256 MB, Alertmanager 128 MB. VPS chạy khoảng 13 container và cấu hình RAM
+   volume `prometheusdata`. Giới hạn bộ nhớ (`mem_limit`): Prometheus 384 MB, Grafana 192 MB, Alertmanager 128 MB. VPS chạy khoảng 13 container và cấu hình RAM
    không có trong repo (compose ghi "VPS 4 GB RAM" ở chỗ Kafka; chưa đo).
 2. Cổng của ba service chỉ publish vào **loopback** của VPS (`127.0.0.1:19090/19093/13030`), không dùng `BIND_ADDRESS` (vốn `0.0.0.0` ở prod), không qua Nginx.
    Truy cập bằng SSH tunnel (`docs/runbook/monitoring.md`). Đây là chỗ lệch nhỏ so với "không publish cổng": `ssh -L` không tới được tên service trong mạng compose,
