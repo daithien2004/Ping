@@ -35,7 +35,7 @@ roll_up() {
 # ADR-0104: monitoring tách khỏi roll_up để Prometheus/Grafana lỗi không kích hoạt rollback ứng dụng. Cấu hình đổi trong
 # file bind-mount nên --force-recreate (dữ liệu Prometheus nằm trong volume, không mất). Thiếu secrets/slack-webhook: vẫn chạy, chỉ cảnh báo.
 monitoring_up() {
-  install -d -m 700 secrets
+  install -d -m 711 secrets
   [ -s secrets/slack-webhook ] || echo 'WARNING: /opt/ping/secrets/slack-webhook missing; Alertmanager cannot deliver to Slack (docs/runbook/monitoring.md)' >&2
   compose up -d --no-deps --force-recreate --wait --wait-timeout 120 prometheus alertmanager grafana
 }

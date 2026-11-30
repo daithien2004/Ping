@@ -12,13 +12,13 @@ Trạng thái: cấu hình đã kiểm cục bộ; **chưa deploy lên VPS, chư
 4. Đặt URL vào file bí mật. Không đưa vào repo, `.env.prod` hay tin nhắn chat:
 
    ```bash
-   sudo install -d -m 700 -o deploy -g deploy /opt/ping/secrets
+   sudo install -d -m 711 -o deploy -g deploy /opt/ping/secrets
    sudo -u deploy sh -c 'umask 077; read -r url; printf "%s\n" "$url" > /opt/ping/secrets/slack-webhook'
    ls -l /opt/ping/secrets/slack-webhook
    ```
 
    Lệnh `read` chờ bạn dán URL rồi Enter. File phải là `-rw------- deploy deploy`. Container Alertmanager chạy user `nobody`: nếu `docker logs` báo
-   `permission denied`, chạy `sudo chmod 644` trên file (thư mục `secrets` vẫn 700 nên người khác trên VPS không vào được).
+   `permission denied`, chạy `sudo chmod 644` trên file **và** `sudo chmod 711` trên thư mục `secrets` (container chạy user `nobody` cần đi qua được thư mục; 711 chỉ cho đi qua, không liệt kê được file).
 
 5. Deploy bình thường (merge vào `main`). `deploy.sh` chạy `monitoring_up` sau khi app lên; lỗi monitoring chỉ in WARNING, không rollback app.
 
