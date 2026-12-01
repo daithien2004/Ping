@@ -79,6 +79,7 @@ export class KafkaPublisher implements EventPublisher, OnModuleInit, OnApplicati
           headers: {
             type: event.type,
             eventId: event.id,
+            ...(event.requestId ? { requestId: event.requestId } : {}),
             // Span đang chạy (outbox.publish) làm cha của span consumer.
             ...(currentTraceparent() ? { traceparent: currentTraceparent()! } : {}),
           },

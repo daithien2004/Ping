@@ -25,6 +25,7 @@ interface PendingRow {
   attempts: number;
   createdAt: Date;
   traceparent: string | null;
+  requestId: string | null;
 }
 
 @Injectable()
@@ -62,7 +63,7 @@ export class OutboxRelayService implements OnModuleInit, OnApplicationShutdown {
           // Mọi process (API, worker, mỗi instance) đều chạy relay: SKIP LOCKED để hai relay không
           // lấy cùng một hàng, nên không phát trùng.
           const pending = await tx.$queryRaw<PendingRow[]>`
-            SELECT id, "aggregateType", type, payload, attempts, "createdAt", traceparent
+            SELECT id, "aggregateType", type, payload, attempts, "createdAt", traceparent, "requestId"
             FROM "OutboxEvent"
             WHERE "publishedAt" IS NULL
               AND "nextRetryAt" <= now()
@@ -103,11 +104,14 @@ export class OutboxRelayService implements OnModuleInit, OnApplicationShutdown {
                 data: { attempts, nextRetryAt: new Date(Date.now() + backoffMs) },
               });
               this.logger.warn(
-                { id: event.id, err: (error as Error).message },
+                { id: event.id, requestId: event.requestId, err: (error as Error).message },
                 'outbox publish failed',
               );
               if (attempts >= OUTBOX_MAX_ATTEMPTS) {
-                this.logger.error({ id: event.id }, 'outbox event exceeded max attempts');
+                this.logger.error(
+                  { id: event.id, requestId: event.requestId },
+                  'outbox event exceeded max attempts',
+                );
               }
             }
           }

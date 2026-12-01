@@ -87,6 +87,10 @@ export class KafkaEventRunner implements EventLoop {
           eachMessage: async ({ message, partition }) => {
             const body = JSON.parse(message.value?.toString('utf8') ?? '{}') as OutboxBody;
             const traceparent = message.headers?.traceparent?.toString();
+            const requestId = message.headers?.requestId?.toString();
+            const eventId = message.headers?.eventId?.toString() ?? body.id;
+            // Gắn vào ngữ cảnh lỗi để grep log worker bằng cùng requestId với log API.
+            const ids = `eventId=${eventId ?? '-'} requestId=${requestId ?? '-'}`;
             const maxAttempts = this.options.maxAttempts ?? 3;
             let lastError: unknown;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -98,6 +102,7 @@ export class KafkaEventRunner implements EventLoop {
                     'messaging.consumer.group.name': this.options.groupId,
                     'ping.event_type': body.type ?? '',
                     'ping.attempt': attempt,
+                    'ping.request_id': requestId ?? '',
                   },
                   () => this.handle(body),
                   { parent: contextFromTraceparent(traceparent), kind: SpanKind.CONSUMER },
@@ -105,7 +110,7 @@ export class KafkaEventRunner implements EventLoop {
                 return;
               } catch (error) {
                 lastError = error;
-                this.options.onError?.(error, `handler attempt ${attempt}`);
+                this.options.onError?.(error, `handler attempt ${attempt} ${ids}`);
                 if (attempt < maxAttempts) {
                   await new Promise((r) =>
                     setTimeout(r, (this.options.retryDelayMs ?? 200) * attempt),
@@ -113,7 +118,7 @@ export class KafkaEventRunner implements EventLoop {
                 }
               }
             }
-            await this.deadLetter(message, partition, lastError, maxAttempts);
+            await this.deadLetter(message, partition, lastError, maxAttempts, ids);
           },
         });
         this.scheduleLag();
@@ -132,6 +137,7 @@ export class KafkaEventRunner implements EventLoop {
     partition: number,
     error: unknown,
     attempts: number,
+    ids: string,
   ): Promise<void> {
     const dlq = dlqTopicOf(this.settings.topic);
     if (!this.producer) {
@@ -169,7 +175,7 @@ export class KafkaEventRunner implements EventLoop {
     });
     this.options.onError?.(
       error,
-      `dead-lettered ${this.settings.topic}[${partition}]@${message.offset}`,
+      `dead-lettered ${this.settings.topic}[${partition}]@${message.offset} ${ids}`,
     );
   }
 
